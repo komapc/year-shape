@@ -32,7 +32,7 @@
 
 import type { CalendarEvent } from '../types';
 import { GOOGLE_CALENDAR_CONFIG } from '../utils/constants';
-import { mapGoogleCalendarEvent, getWeekNumber } from '../utils/date';
+import { mapGoogleCalendarEvent, getWeekNumber, parseEventDate } from '../utils/date';
 
 class GoogleCalendarService {
   private tokenClient: google.accounts.oauth2.TokenClient | null = null;
@@ -341,24 +341,35 @@ class GoogleCalendarService {
       const startOfYear = new Date(targetYear, 0, 1);
       const endOfYear = new Date(targetYear, 11, 31, 23, 59, 59);
 
-      const response = await gapi.client.calendar.events.list({
-        calendarId: 'primary',
-        timeMin: startOfYear.toISOString(),
-        timeMax: endOfYear.toISOString(),
-        showDeleted: false,
-        singleEvents: true,
-        maxResults: 500,
-        orderBy: 'startTime',
-      });
-
-      const events = response.result.items || [];
+      // The API returns at most maxResults events per page; follow nextPageToken for the rest.
+      // MAX_PAGES only guards against a token that never ends.
+      const MAX_PAGES = 20;
+      const events: gapi.client.calendar.Event[] = [];
+      let pageToken: string | undefined;
+      let pages = 0;
+      do {
+        const response = await gapi.client.calendar.events.list({
+          calendarId: 'primary',
+          timeMin: startOfYear.toISOString(),
+          timeMax: endOfYear.toISOString(),
+          showDeleted: false,
+          singleEvents: true,
+          maxResults: 2500,
+          orderBy: 'startTime',
+          ...(pageToken ? { pageToken } : {}),
+        });
+        events.push(...(response.result.items || []));
+        pageToken = response.result.nextPageToken;
+        pages++;
+      } while (pageToken && pages < MAX_PAGES);
+      if (pageToken) console.warn(`Stopped after ${MAX_PAGES} pages of events`);
       const eventsByWeek: Record<number, CalendarEvent[]> = {};
 
       events.forEach((event: gapi.client.calendar.Event) => {
         const startStr = event.start?.dateTime || event.start?.date;
         if (!startStr) return;
 
-        const startDate = new Date(startStr);
+        const startDate = parseEventDate(startStr);
         const weekIndex = getWeekNumber(startDate);
         const mappedEvent = mapGoogleCalendarEvent(event, weekIndex);
 

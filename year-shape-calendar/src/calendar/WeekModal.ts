@@ -4,7 +4,7 @@
 
 import type { CalendarEvent } from '../types';
 import { DAYS_OF_WEEK } from '../utils/constants';
-import { getWeekStartDate, formatDate, openGoogleCalendarForWeek } from '../utils/date';
+import { getWeekStartDate, formatDate, openGoogleCalendarForWeek, isAllDayDate } from '../utils/date';
 import { getElement, createElement, makeAccessible } from '../utils/dom';
 import { router } from '../utils/router';
 
@@ -177,7 +177,8 @@ export class WeekModal {
     title.textContent = event.summary;
     item.appendChild(title);
 
-    if (event.start) {
+    // An all-day event has no start time to show.
+    if (event.start && !isAllDayDate(event.start)) {
       const time = createElement('div', ['text-dark-muted', 'text-xs']);
       const timeStr = new Date(event.start).toLocaleTimeString('en-US', {
         hour: 'numeric',
