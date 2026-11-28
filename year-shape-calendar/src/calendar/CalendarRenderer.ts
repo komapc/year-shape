@@ -5,7 +5,7 @@
 import type { Direction, Season, CalendarEvent } from '../types';
 import { CALENDAR_CONFIG } from '../utils/constants';
 import { calculatePositionOnPath, degreesToRadians } from '../utils/math';
-import { getMonthNamesShort, getMonthStartWeek } from '../utils/date';
+import { getMonthNamesShort, getMonthStartWeek, parseEventDate } from '../utils/date';
 import { createElement } from '../utils/dom';
 import { WeekElement } from './WeekElement';
 import { t } from '../i18n';
@@ -365,7 +365,7 @@ export class CalendarRenderer {
     Object.values(this.eventsByWeek).forEach(weekEvents => {
       weekEvents.forEach(event => {
         if (!event.start) return;
-        const eventDate = new Date(event.start);
+        const eventDate = parseEventDate(event.start);
         if (eventDate >= today && eventDate < tomorrow) {
           count++;
         }

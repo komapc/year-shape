@@ -5,15 +5,32 @@
 import type { CalendarEvent } from '../types';
 import { t } from '../i18n';
 
+/** The wheel's last week. It also holds Dec 30/31, so it has 8 or 9 days. */
+const LAST_WEEK = 51;
+
+/** Day of the year (0 = Jan 1), counted in calendar days, so daylight saving time can't shift it. */
+const dayOfYear = (date: Date): number =>
+  Math.round(
+    (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) /
+      86400000
+  );
+
 /**
- * Get the week number of a date (0-51)
+ * Get the week number of a date (0-51): 7-day blocks from Jan 1, the wheel's weeks.
  */
-export const getWeekNumber = (date: Date): number => {
-  const startOfYear = new Date(date.getFullYear(), 0, 1);
-  const diff = date.getTime() - startOfYear.getTime();
-  const oneWeek = 1000 * 60 * 60 * 24 * 7;
-  return Math.floor(diff / oneWeek);
+export const getWeekNumber = (date: Date): number => Math.min(LAST_WEEK, Math.floor(dayOfYear(date) / 7));
+
+/**
+ * Parse an event's start or end. An all-day event has a bare "YYYY-MM-DD", which
+ * `new Date()` reads as UTC midnight: the day before, west of UTC. Read it as local midnight.
+ */
+export const parseEventDate = (value: string): Date => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(value);
 };
+
+/** True for an all-day event's bare "YYYY-MM-DD" date. */
+export const isAllDayDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /**
  * Get the day of week (0 = Sunday, 6 = Saturday)
@@ -27,17 +44,18 @@ export const getDayOfWeek = (date: Date): number => {
  */
 export const getWeekStartDate = (weekNumber: number, year?: number): Date => {
   const currentYear = year ?? new Date().getFullYear();
-  const startOfYear = new Date(currentYear, 0, 1);
-  const daysToAdd = weekNumber * 7;
-  return new Date(startOfYear.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
+  // Calendar-day arithmetic: adding 24-hour steps lands on 23:00 of the day before
+  // once daylight saving time ends (e.g. from April on in Sydney).
+  return new Date(currentYear, 0, 1 + weekNumber * 7);
 };
 
 /**
- * Get the end date of a week number (0-51)
+ * Get the end date of a week number (0-51). The last week ends on Dec 31.
  */
 export const getWeekEndDate = (weekNumber: number, year?: number): Date => {
   const startDate = getWeekStartDate(weekNumber, year);
-  return new Date(startDate.getTime() + 6 * 24 * 60 * 60 * 1000);
+  if (weekNumber >= LAST_WEEK) return new Date(startDate.getFullYear(), 11, 31);
+  return new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + 6);
 };
 
 /**
@@ -89,7 +107,7 @@ export const mapGoogleCalendarEvent = (
   weekIndex: number
 ): CalendarEvent => {
   const startStr = event.start?.dateTime || event.start?.date || '';
-  const startDate = new Date(startStr);
+  const startDate = parseEventDate(startStr);
   
   return {
     summary: event.summary || 'Untitled Event',

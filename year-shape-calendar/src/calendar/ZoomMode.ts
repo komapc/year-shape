@@ -19,6 +19,7 @@
  */
 
 import type { CalendarEvent, Direction } from "../types";
+import { parseEventDate } from "../utils/date";
 import { createElement } from "../utils/dom";
 import { clockAngle, polarToXY } from "../utils/geometry";
 import { prefersReducedMotion } from "../utils/motion";
@@ -316,7 +317,7 @@ export class ZoomMode {
     Object.values(eventsByWeek).forEach((weekEvents) => {
       weekEvents.forEach((event) => {
         if (!event.start) return;
-        const eventDate = new Date(event.start);
+        const eventDate = parseEventDate(event.start);
         const year = eventDate.getFullYear();
         const month = eventDate.getMonth();
         const dayKey = dayKeyOf(year, month, eventDate.getDate());
@@ -797,7 +798,7 @@ export class ZoomMode {
 
     dayEvents.forEach((event) => {
       if (!event.start) return;
-      const eventDate = new Date(event.start), hours = eventDate.getHours(), minutes = eventDate.getMinutes();
+      const eventDate = parseEventDate(event.start), hours = eventDate.getHours(), minutes = eventDate.getMinutes();
       let hour12 = hours % 12; if (hour12 === 0) hour12 = 12;
       const isPM = hours >= 12, minuteOffset = (minutes / 60) * (Math.PI / 6), angle = clockAngle(hour12 % 12, 12) + minuteOffset;
       const dotRadius = 6, { x: dotX, y: dotY } = polarToXY(centerX, centerY, radius * 0.75, angle);
