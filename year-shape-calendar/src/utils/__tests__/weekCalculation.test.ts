@@ -6,32 +6,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-
-/**
- * Replicate the fixed getWeekForDay logic from ZoomMode
- */
-function getWeekForDay(year: number, month: number, day: number): number {
-  const date = new Date(year, month, day);
-  
-  // Find the Sunday of the week containing this date
-  const dayOfWeek = date.getDay(); // 0 = Sunday, 6 = Saturday
-  const sundayOfWeek = new Date(date);
-  sundayOfWeek.setDate(date.getDate() - dayOfWeek);
-  
-  // Find the first Sunday on or before January 1st of this year
-  const startOfYear = new Date(year, 0, 1);
-  const startDayOfWeek = startOfYear.getDay();
-  const firstSunday = new Date(startOfYear);
-  firstSunday.setDate(1 - startDayOfWeek);
-  
-  // Calculate the number of weeks between first Sunday and the Sunday of our date
-  const diffInMs = sundayOfWeek.getTime() - firstSunday.getTime();
-  const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
-  const weekNumber = Math.floor(diffInDays / 7);
-  
-  // Clamp to valid range (0-51)
-  return Math.max(0, Math.min(51, weekNumber));
-}
+// The real Sunday-based week that ZoomMode uses, not a copy of it.
+import { getSundayWeek as getWeekForDay } from '../../calendar/ZoomMode';
 
 describe('Week Calculation Bug Fix', () => {
   describe('Bug #4: Correct week calculation', () => {
@@ -81,7 +57,8 @@ describe('Week Calculation Bug Fix', () => {
       expect(firstDayOf2025).toBe(0);
     });
 
-    it('should return week numbers in range 0-51', () => {
+    it('should return week numbers in range 0-53', () => {
+      // Sunday-Saturday weeks, so Dec 31 can fall in week 52 or 53 (see getSundayWeek).
       // Test various dates throughout 2025
       const testDates = [
         [2025, 0, 1],   // Jan 1
@@ -94,7 +71,7 @@ describe('Week Calculation Bug Fix', () => {
       testDates.forEach(([year, month, day]) => {
         const week = getWeekForDay(year, month, day);
         expect(week).toBeGreaterThanOrEqual(0);
-        expect(week).toBeLessThanOrEqual(51);
+        expect(week).toBeLessThanOrEqual(53);
       });
     });
 
@@ -102,7 +79,7 @@ describe('Week Calculation Bug Fix', () => {
       // 2024 is a leap year
       const feb29 = getWeekForDay(2024, 1, 29);
       expect(feb29).toBeGreaterThanOrEqual(0);
-      expect(feb29).toBeLessThanOrEqual(51);
+      expect(feb29).toBeLessThanOrEqual(53);
     });
 
     it('should match week start date logic', () => {
